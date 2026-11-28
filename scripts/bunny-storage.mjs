@@ -8,7 +8,11 @@
  * Never writes BUNNY_CDN_TOKEN_KEY: stored film and post URLs must not expire.
  * Doesn't redeploy: the values apply from the project's next deployment.
  *
- *   node scripts/bunny-storage.mjs <vercel-project> <zone-name> [--region DE] [--dry-run]
+ *   node scripts/bunny-storage.mjs <vercel-project> <zone-name> [--region DE] [--cdn-host cdn.example.com] [--dry-run]
+ *
+ * --cdn-host: a custom hostname already added to the pull zone (Bunny > Pull
+ * zone > Hostnames, with its CNAME and free SSL); without it, the zone's own
+ * <zone>.b-cdn.net.
  *
  * Env: BUNNY_API_KEY (Bunny account API key), VERCEL_TOKEN, VERCEL_TEAM_ID.
  */
@@ -20,7 +24,14 @@ const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const regionAt = args.indexOf("--region");
 const region = regionAt >= 0 ? args[regionAt + 1] : "DE";
-const [project, zone] = args.filter((a, i) => !a.startsWith("--") && (regionAt < 0 || i !== regionAt + 1));
+const hostAt = args.indexOf("--cdn-host");
+const customHost = hostAt >= 0 ? (args[hostAt + 1] || "").trim().toLowerCase() : "";
+const valueAt = new Set([regionAt, hostAt].filter((i) => i >= 0).map((i) => i + 1));
+const [project, zone] = args.filter((a, i) => !a.startsWith("--") && !valueAt.has(i));
+if (customHost && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(customHost)) {
+  console.error("--cdn-host must be a bare hostname, like cdn.example.com");
+  process.exit(2);
+}
 if (!project || !/^[a-z0-9-]{4,60}$/.test(zone || "")) {
   console.error("usage: bunny-storage.mjs <vercel-project> <zone-name: a-z, 0-9, dashes> [--region DE] [--dry-run]");
   process.exit(2);
@@ -63,11 +74,15 @@ async function main() {
     throw new Error(`pull zone ${zone} points at storage zone ${pull.StorageZoneId}, not ${storage.Id}; pick another zone name`);
   }
 
+  if (customHost && pull && !(pull.Hostnames || []).some((h) => h.Value === customHost)) {
+    throw new Error(`${customHost} isn't on pull zone ${zone} yet: add it under Hostnames in Bunny first`);
+  }
+
   // 3. Vercel
   const values = {
     BUNNY_STORAGE_ZONE: zone,
     BUNNY_STORAGE_ACCESS_KEY: storage?.Password,
-    BUNNY_CDN_HOST: pull ? cdnHostOf(pull) : `${zone}.b-cdn.net`,
+    BUNNY_CDN_HOST: customHost || (pull ? cdnHostOf(pull) : `${zone}.b-cdn.net`),
   };
   const regionEnv = regionEnvOf(storage?.Region || region);
   if (regionEnv) values.BUNNY_STORAGE_REGION = regionEnv;

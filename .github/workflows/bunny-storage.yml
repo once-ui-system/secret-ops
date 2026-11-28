@@ -17,6 +17,9 @@ on:
       region:
         description: "Storage region code (DE = Falkenstein)"
         default: DE
+      cdn_host:
+        description: "Custom CDN hostname already on the pull zone (empty = <zone>.b-cdn.net)"
+        default: ""
       dry_run:
         description: "Plan only: read Bunny and Vercel, change nothing"
         type: boolean
@@ -47,5 +50,6 @@ jobs:
           PROJECT: ${{ inputs.project }}
           ZONE: ${{ inputs.zone }}
           REGION: ${{ inputs.region }}
+          CDN_HOST: ${{ inputs.cdn_host }}
           DRY_RUN: ${{ inputs.dry_run }}
-        run: node scripts/bunny-storage.mjs "$PROJECT" "$ZONE" --region "$REGION" $([ "$DRY_RUN" = "true" ] && echo --dry-run)
+        run: node scripts/bunny-storage.mjs "$PROJECT" "$ZONE" --region "$REGION" $([ -n "$CDN_HOST" ] && echo --cdn-host "$CDN_HOST") $([ "$DRY_RUN" = "true" ] && echo --dry-run)
