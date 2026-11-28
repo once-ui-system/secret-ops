@@ -91,7 +91,7 @@ export function lit(v) {
   return v == null ? "null" : `'${String(v).replace(/'/g, "''")}'`;
 }
 
-const SQLSTATE_NAMES = {
+export const SQLSTATE_NAMES = {
   "42601": "syntax_error",
   "42501": "insufficient_privilege",
   "42P01": "undefined_table",

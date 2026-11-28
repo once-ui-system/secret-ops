@@ -102,6 +102,7 @@ async function main() {
 
   const db = loadDatabases()[dbId];
   if (!db) throw new Error(`unknown database ${dbId}; add it to databases.json`);
+  if (db.engine === "neon") throw new Error(`${dbId} is a Neon database; it runs through migrate-neon.mjs`);
   const dir = join(source, db.dir);
   if (!existsSync(dir)) throw new Error(`${db.repo} has no ${db.dir}`);
 
