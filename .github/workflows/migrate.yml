@@ -1,6 +1,7 @@
 name: Migrate database
 
-# Applies a repo's migration files to one Supabase project (databases.json).
+# Applies a repo's migration files to one Supabase project or Neon database
+# (databases.json).
 # Every run waits for approval in the `rotation` environment. Without a plan
 # id it only rehearses: the files run in a transaction that is rolled back.
 
@@ -11,7 +12,7 @@ on:
         description: "Database id from databases.json (for example chirio)"
         required: true
       files:
-        description: "Comma-separated file names in the repo's migration folder, or 'pending'"
+        description: "Comma-separated file names in the repo's migration folder, or 'pending'. Neon databases always run their listed files: enter 'all'"
         required: true
       ref:
         description: "Branch or commit of the source repo"
@@ -45,7 +46,14 @@ jobs:
         id: src
         env:
           DATABASE: ${{ inputs.database }}
-        run: echo "repo=$(node -e 'const d=require("./databases.json")[process.env.DATABASE]; if(!d) process.exit(1); console.log(d.repo)')" >> "$GITHUB_OUTPUT"
+        run: |
+          node -e '
+            const d = require("./databases.json")[process.env.DATABASE];
+            if (!d) { console.error("unknown database"); process.exit(1); }
+            console.log(`repo=${d.repo}`);
+            console.log(`engine=${d.engine || "supabase"}`);
+            console.log(`secret=${d.secret || ""}`);
+          ' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: ${{ steps.src.outputs.repo }}
@@ -56,7 +64,9 @@ jobs:
           sparse-checkout: |
             supabase
             migrations
+            neon
       - name: Migrate
+        if: steps.src.outputs.engine == 'supabase'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           DATABASE: ${{ inputs.database }}
@@ -70,3 +80,18 @@ jobs:
           [ -n "$PLAN" ] && set -- "$@" --apply "$PLAN"
           [ "$BASELINE" = "true" ] && set -- "$@" --baseline
           node scripts/migrate.mjs "$@"
+      - name: Migrate (Neon)
+        if: steps.src.outputs.engine == 'neon'
+        env:
+          # The entry's secret (for example SIGILIO_DATABASE_URL): the direct, unpooled connection string.
+          DATABASE_URL: ${{ secrets[steps.src.outputs.secret] }}
+          DATABASE: ${{ inputs.database }}
+          PLAN: ${{ inputs.plan }}
+          BASELINE: ${{ inputs.baseline }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$BASELINE" = "true" ]; then echo "Neon databases keep their own schema_runs ledger; there is no baseline." >&2; exit 1; fi
+          export SOURCE_COMMIT="$(git -C source rev-parse HEAD)"
+          set -- "$DATABASE" --source source
+          [ -n "$PLAN" ] && set -- "$@" --apply "$PLAN"
+          node scripts/migrate-neon.mjs "$@"

@@ -34,5 +34,16 @@
     "repo": "once-ui-system/studio",
     "dir": "supabase/migrations",
     "ordered": true
+  },
+  "sigilio": {
+    "engine": "neon",
+    "repo": "once-ui-system/sigilio",
+    "dir": "neon",
+    "files": [
+      "auth.sql",
+      "orgs.sql",
+      "sigilio.sql"
+    ],
+    "secret": "SIGILIO_DATABASE_URL"
   }
 }
