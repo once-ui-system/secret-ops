@@ -10,6 +10,7 @@ Rotates the secrets our Vercel projects use without anyone copying values by han
 | **Rotate secret** (`rotate.yml`) | Gets a new value, puts it on Preview, redeploys and smoke-tests Preview, and only then moves Production and redeploys it. Projects that build only `main` (no preview deployments) skip the preview check. Defaults to a dry run. | yes |
 | **Revoke old key** (`revoke.yml`) | Deletes old Supabase secret keys by id. It refuses to delete the newest one. It always runs separately, after a rotation has been checked. | yes |
 | **Migrate database** (`migrate.yml`) | Runs a repo's migration files against one Supabase project (`databases.json`). Without a plan id it only rehearses: the files run in a transaction that is rolled back. With the plan id the rehearsal printed, it rehearses again and applies the same files in one transaction, recorded in the project's `secret_ops.migrations` table. | yes |
+| **Bunny storage** (`bunny-storage.yml`) | Finds or creates a Bunny storage zone and the pull zone in front of it, then writes `BUNNY_STORAGE_ZONE`, `BUNNY_STORAGE_ACCESS_KEY` and `BUNNY_CDN_HOST` to one Vercel project's Preview and Production as sensitive values. Never sets a CDN token key. Safe to run again. Defaults to a dry run. | yes |
 | **Test** (`test.yml`) | Unit tests and the `targets.json` check, on every push. | no |
 
 Where each target's new value comes from (`targets.json`):
@@ -38,6 +39,7 @@ Targets marked `"hold": true` refuse to run. This repo is public, so why a targe
 2. **Environment secrets** (in `rotation`):
    - `VERCEL_TOKEN`: a Vercel token scoped to the Dopler team (Account settings > Tokens).
    - `SUPABASE_ACCESS_TOKEN`: a Supabase personal access token (supabase.com/dashboard/account/tokens).
+   - `BUNNY_API_KEY` (only for Bunny storage): the Bunny account API key (Bunny > Account settings > API key).
    - `INCOMING_SECRET`: leave it empty until a manual rotation needs it.
    - Optional `VERCEL_BYPASS_<PROJECT>` (for example `VERCEL_BYPASS_AVEIRO`): the project's Protection Bypass for Automation secret. With it, smoke tests can make HTTP requests against protected Preview deployments. Without it, a run checks only that the deployment reached READY.
 3. **Environment variable:** `VERCEL_TEAM_ID` = `team_HUNHgDTpMYSXGuZj9EB97DzI`.

@@ -1,0 +1,55 @@
+name: Bunny storage
+
+# Gives a Vercel project its own Bunny storage zone and pull zone and writes
+# BUNNY_STORAGE_ZONE, BUNNY_STORAGE_ACCESS_KEY and BUNNY_CDN_HOST to its
+# Preview and Production (scripts/bunny-storage.mjs). Safe to run again.
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Vercel project, e.g. chirio"
+        required: true
+        default: chirio
+      zone:
+        description: "Storage and pull zone name (a-z, 0-9, dashes; unique across Bunny)"
+        required: true
+        default: chirio-assets
+      region:
+        description: "Storage region code (DE = Falkenstein)"
+        default: DE
+      cdn_host:
+        description: "Custom CDN hostname already on the pull zone (empty = <zone>.b-cdn.net)"
+        default: ""
+      dry_run:
+        description: "Plan only: read Bunny and Vercel, change nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bunny-storage-${{ inputs.project }}
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: rotation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set up Bunny storage
+        env:
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+          PROJECT: ${{ inputs.project }}
+          ZONE: ${{ inputs.zone }}
+          REGION: ${{ inputs.region }}
+          CDN_HOST: ${{ inputs.cdn_host }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: node scripts/bunny-storage.mjs "$PROJECT" "$ZONE" --region "$REGION" $([ -n "$CDN_HOST" ] && echo --cdn-host "$CDN_HOST") $([ "$DRY_RUN" = "true" ] && echo --dry-run)
