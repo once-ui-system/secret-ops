@@ -28,5 +28,11 @@
     "repo": "once-ui-system/tavilio",
     "dir": "supabase/migrations",
     "ordered": true
+  },
+  "studio": {
+    "ref": "jglyhjpuipupcestlapv",
+    "repo": "once-ui-system/studio",
+    "dir": "supabase/migrations",
+    "ordered": true
   }
 }
