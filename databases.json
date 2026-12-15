@@ -45,5 +45,15 @@
       "sigilio.sql"
     ],
     "secret": "SIGILIO_DATABASE_URL"
+  },
+  "worldline": {
+    "engine": "neon",
+    "repo": "once-ui-system/worldline",
+    "dir": "neon",
+    "files": [
+      "auth.sql",
+      "worldline.sql"
+    ],
+    "secret": "WORLDLINE_DATABASE_URL"
   }
 }
