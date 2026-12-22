@@ -1,10 +1,11 @@
 name: Inspect database
 
-# Counts what the API roles (anon, authenticated) can reach in one Supabase
+# Checks what the API roles (anon, authenticated) can reach in one Supabase
 # project's public schema: views, materialized views, tables without row
-# level security and SECURITY DEFINER functions. One fixed catalog query;
-# no table is read and nothing is changed. Counts only: this repo is public.
-# Every run waits for approval in the `rotation` environment.
+# level security and SECURITY DEFINER functions. Fixed catalog queries; no
+# table is read and nothing is changed. This repo is public, so the log says
+# only that the check finished and carries the result sealed for the review
+# key (inspect-key.pub.pem). Every run waits for approval in `rotation`.
 
 on:
   workflow_dispatch:
