@@ -10,6 +10,7 @@ Rotates the secrets our Vercel projects use without anyone copying values by han
 | **Rotate secret** (`rotate.yml`) | Gets a new value, puts it on Preview, redeploys and smoke-tests Preview, and only then moves Production and redeploys it. Projects that build only `main` (no preview deployments) skip the preview check. Defaults to a dry run. | yes |
 | **Revoke old key** (`revoke.yml`) | Deletes old Supabase secret keys by id. It refuses to delete the newest one. It always runs separately, after a rotation has been checked. | yes |
 | **Migrate database** (`migrate.yml`) | Runs a repo's migration files against one Supabase project or Neon database (`databases.json`). Without a plan id it only rehearses: the files run in a transaction that is rolled back. With the plan id the rehearsal printed, it rehearses again and applies the same files in one transaction, recorded in the project's `secret_ops.migrations` table. | yes |
+| **Inspect database** (`inspect.yml`) | Nothing. It checks what the `anon` and `authenticated` roles can reach in one Supabase project's `public` schema: views that run as their owner, materialized views, tables without row level security and `SECURITY DEFINER` functions. Fixed catalog queries, no table is read. The log shows no result, only a sealed copy of it. | yes |
 | **Bunny storage** (`bunny-storage.yml`) | Finds or creates a Bunny storage zone and the pull zone in front of it, then writes `BUNNY_STORAGE_ZONE`, `BUNNY_STORAGE_ACCESS_KEY` and `BUNNY_CDN_HOST` to one Vercel project's Preview and Production as sensitive values. Never sets a CDN token key. Safe to run again. Defaults to a dry run. | yes |
 | **Test** (`test.yml`) | Unit tests and the `targets.json` check, on every push. | no |
 
@@ -72,6 +73,12 @@ Setup: the `rotation` environment needs one more secret, `SOURCE_REPOS_TOKEN`: a
 An entry with `"engine": "neon"` (Sigilio) keeps a few idempotent schema files that are re-run as a whole, in the order the entry lists them, instead of numbered migrations. Run **Migrate database** with the database (`sigilio`), files `all`, and the branch. The first run rehearses every file in a rolled-back transaction and prints a plan id; a second run with that plan id applies them in one transaction and adds a row to the database's own `schema_runs` table, the ledger the repo's `neon/migrate.sh` keeps. When the files match the last recorded run, nothing is applied. There is no baseline.
 
 Setup: the `rotation` environment holds the connection string under the entry's `secret` (for example `SIGILIO_DATABASE_URL`, Neon's direct, unpooled string for the production branch), and `SOURCE_REPOS_TOKEN` reads the repo. As with Supabase, logs show file names, hashes and the Postgres error code with its file and line, never SQL or the message.
+
+## Inspecting a database
+
+Actions > **Inspect database** > Run workflow, with a Supabase database id from `databases.json`, and approve. Neon databases have no `anon` or `authenticated` role and are refused.
+
+This repo and its logs are public, and even a count would tell a reader which project has something open. So the summary says only that the check finished, followed by the result sealed for the public key in `inspect-key.pub.pem` (a random AES-256-GCM key wrapped with RSA-OAEP, the text padded so every sealed result has the same length). The private key is kept outside this repo with the people who run the security review; they open it with `unseal()` from `scripts/inspect.mjs`. To replace the key, commit a new public key.
 
 ## Adding a target
 

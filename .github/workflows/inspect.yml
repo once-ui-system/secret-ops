@@ -1,0 +1,38 @@
+name: Inspect database
+
+# Checks what the API roles (anon, authenticated) can reach in one Supabase
+# project's public schema: views, materialized views, tables without row
+# level security and SECURITY DEFINER functions. Fixed catalog queries; no
+# table is read and nothing is changed. This repo is public, so the log says
+# only that the check finished and carries the result sealed for the review
+# key (inspect-key.pub.pem). Every run waits for approval in `rotation`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      database:
+        description: "Supabase database id from databases.json (for example chirio)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inspect-${{ inputs.database }}
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: rotation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Inspect
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DATABASE: ${{ inputs.database }}
+        run: node scripts/inspect.mjs "$DATABASE"
