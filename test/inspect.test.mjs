@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import { CATALOG_COUNTS, CATALOG_NAMES, SEALED_BYTES, countLines, listObjects, seal, unseal } from "../scripts/inspect.mjs";
+import { CATALOG_COUNTS, CATALOG_NAMES, CATALOG_TABLES, SEALED_BYTES, countLines, listObjects, listTables, seal, unseal } from "../scripts/inspect.mjs";
 import { splitStatements } from "../scripts/lib/sql.mjs";
 
 const ROW = {
@@ -9,14 +9,14 @@ const ROW = {
   tables_no_rls_api: 0, definer_functions: 12, definer_anon: 1, definer_auth: 5, definer_no_search_path: 2,
 };
 
-for (const [name, sql] of [["counts", CATALOG_COUNTS], ["names", CATALOG_NAMES]]) {
+for (const [name, sql] of [["counts", CATALOG_COUNTS], ["names", CATALOG_NAMES], ["tables", CATALOG_TABLES]]) {
   test(`the ${name} query is one read-only statement over the catalog`, () => {
     assert.equal(splitStatements(sql).length, 1);
     assert.match(sql.trim(), /^(with|select)\b/i);
     const bare = sql.replace(/'[^']*'/g, "''");
     assert.doesNotMatch(bare, /\b(insert|update|delete|create|alter|drop|grant|revoke|truncate|copy|call|do|execute|into)\b/i);
     const read = [...bare.matchAll(/\b(?:from|join)\s+([a-z_][\w.]*)/gi)].map((m) => m[1]);
-    for (const n of read) assert.match(n, /^(pg_class|pg_namespace|pg_depend|pg_proc|rel|fn|unnest)$/, n);
+    for (const n of read) assert.match(n, /^(pg_class|pg_namespace|pg_depend|pg_proc|pg_policy|pg_roles|aclexplode|rel|fn|unnest)$/, n);
   });
 }
 
@@ -47,8 +47,10 @@ test("a sealed result opens only with the private key and always has one length"
   assert.throws(() => unseal(short, other.privateKey, 256));
 });
 
-test("refuses an object list that is not a list, without quoting it", () => {
-  assert.equal(listObjects(null), "[]");
-  assert.match(listObjects('[{"name":"v"}]'), /"name": "v"/);
+test("lists objects and tables one line each, and refuses what is not a list without quoting it", () => {
+  assert.equal(listObjects(null), "(none)");
+  assert.equal(listObjects('[{"kind":"view","name":"v","anon":true,"auth":false,"note":"runs as its owner","granted_by":"postgres"}]'), "view v | anon | runs as its owner | granted by postgres");
+  assert.equal(listTables([{ name: "t", rls: true, anon: "", auth: "siud", policies: 0, open_policies: 0, granted_by: "supabase_admin" }]), "t | rls on | anon - | authenticated siud | policies 0, open 0 | granted by supabase_admin");
   assert.throws(() => listObjects("secret_view"), (e) => !/secret_view/.test(e.message));
+  assert.throws(() => listTables("secret_table"), (e) => !/secret_table/.test(e.message));
 });
